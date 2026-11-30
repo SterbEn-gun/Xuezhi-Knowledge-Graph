@@ -1,0 +1,68 @@
+# 学智图谱 · 本地开发中间件
+# 用法：docker compose up -d
+# 说明：只起基础设施；后端/前端在宿主机里跑（热重载更快）。
+#       等 Stage 8 需要一键部署时，再取消下面的 api / web 服务注释。
+
+name: xuezhi
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: xuezhi-postgres
+    environment:
+      POSTGRES_USER: xuezhi
+      POSTGRES_PASSWORD: xuezhi
+      POSTGRES_DB: xuezhi
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xuezhi -d xuezhi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    container_name: xuezhi-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  chroma:
+    # 向量库：一个 collection 对应一门课程
+    image: chromadb/chroma:0.5.20
+    container_name: xuezhi-chroma
+    ports:
+      - "8001:8000"          # 宿主用 8001，避开后端 8080 与其他服务
+    volumes:
+      - chromadata:/chroma/chroma
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+
+  # api:
+  #   build: ./apps/api
+  #   env_file: .env
+  #   ports: ["8080:8080"]
+  #   depends_on:
+  #     postgres: { condition: service_healthy }
+  #     redis:    { condition: service_healthy }
+  #
+  # web:
+  #   build: ./apps/web
+  #   ports: ["5173:80"]
+  #   depends_on: [api]
+
+volumes:
+  pgdata:
+  redisdata:
+  chromadata:

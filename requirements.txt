@@ -1,0 +1,41 @@
+# 学智图谱 · 后端依赖（Python 3.11+）
+# 安装：pip install -r requirements.txt
+# 装好后请用 `pip freeze > requirements.lock.txt` 固定版本，避免队友环境漂移。
+
+# ---- Web 框架 ----
+fastapi
+uvicorn[standard]
+python-multipart        # 文件上传（F1.1）必需
+pydantic-settings
+
+# ---- 数据库与迁移 ----
+sqlalchemy>=2.0
+psycopg[binary]
+alembic
+
+# ---- 异步任务（解析、组卷、报告）----
+celery
+redis
+
+# ---- 认证 ----
+python-jose[cryptography]
+passlib[bcrypt]
+
+# ---- 文档解析 ----
+pymupdf                 # PDF 正文与页码
+python-docx             # Word 章节树
+# paddleocr             # 图片 OCR（F1.2），依赖较重，需要时再放开
+# pix2tex               # 公式识别，二期再评
+
+# ---- 向量库与 RAG ----
+chromadb
+langchain
+langchain-community
+
+# ---- 工具 ----
+httpx
+rapidfuzz               # 知识点名称模糊对齐
+jieba                   # 中文关键词检索（混合检索的另一路）
+
+# ---- 测试 ----
+pytest
