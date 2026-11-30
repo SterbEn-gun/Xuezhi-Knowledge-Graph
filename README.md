@@ -1,101 +1,153 @@
 # 学智图谱 · AI 个性化学伴系统
 
-> 软件创新大赛项目（方向：AI + 学习生产力）
-> 以个人知识图谱为核心，把零散课件变成「可问答、可出题、可规划」的学习闭环。
+> 把零散的课件变成一张会生长的知识地图。
 
-## 仓库状态
+**学智图谱**是一个面向高校学生的 AI 学习生产力平台。它把学生上传的课件、讲义、笔记与错题自动结构化，沉淀为**个人知识图谱**，再以这张图谱驱动问答、出题、归因与学习规划，让「资料 → 知识结构 → 练习 → 规划」成为一个闭环，而不是四个互不相干的工具。
 
-**目前只完成了目录骨架与本地开发配置，还没有业务代码。**
-后续按《从 0 构建指南》的 Stage 0–8 逐段填充。
+> 参赛项目 / 当前处于骨架搭建阶段，功能按路线图逐步实现。
 
-## 目录结构
+---
+
+## 为什么做这个
+
+大学生在自主学习时几乎都会遇到同样的困境：
+
+- **资料是碎的**：课件在网盘、笔记在备忘录、错题在截图里，考前想复习却找不到入口；
+- **知识不成体系**：知道「二叉树遍历」这五个字，但说不清它依赖哪个前置概念；
+- **练习是盲目的**：刷了很多题，错因仍然是「又粗心了」，没人告诉他真正缺的是「递归」；
+- **复习没有重点**：时间有限，却不知道该先补哪一块。
+
+现有工具大多只解决其中一环——要么做资料存储，要么只提供题库，缺少从「读懂资料」到「知道该学什么」的完整链路。学智图谱要补的正是这条链路。
+
+## 核心能力
+
+| 模块 | 能力 | 说明 |
+|---|---|---|
+| 多模态资料 | 文档解析、图片 OCR、结构化抽取 | PDF / Word / Markdown / TXT 与拍照上传，抽取章节、知识点、定义、公式与例题 |
+| 知识图谱 | 自动生成、可视化、掌握度标注 | 知识点为节点，「包含 / 依赖」为边；节点按掌握度着色，可点击溯源到原文 |
+| 智能问答 | 知识库问答、真题溯源 | 基于个人资料库检索作答，每句结论都能跳回原文页码并高亮 |
+| 智能出题 | 多题型生成、难度与范围控制 | 选择、填空、简答、计算、变式题，按知识点与难度组卷，附解析与知识点链接 |
+| 错题归因 | 前置知识缺口定位 | 不只判对错，而是顺着图谱指出「你缺的是哪个前置概念，掌握度多少」 |
+| 学习规划 | 目标拆解、个性化路径、动态调整 | 输入考试日期生成阶段任务；连续出错则自动插入前置复习 |
+| 学情概览 | 教师端班级视图 | 班级薄弱点热力图、得分分布、一键下发练习 |
+
+## 学习闭环
+
+```mermaid
+flowchart LR
+    A[多模态资料] --> B[结构化抽取]
+    B --> C[(个人知识图谱)]
+    C --> D[智能问答·可溯源]
+    C --> E[针对性出题]
+    E --> F[错题归因]
+    F -->|补前置知识| C
+    F --> G[个性化学习规划]
+    C --> G
+    G --> H[学情报告]
+    H -->|调整下一轮| C
+```
+
+图谱不是一张用来展示的图，而是出题范围、错题归因、计划排序三个下游功能共同读取的数据源。
+
+## 创新点
+
+1. **多模态资料自动结构化**：不做又一个笔记工具，而是把资料沉淀为可视化、可计算的个人知识图谱。
+2. **图谱驱动学习闭环**：掌握度既是展示结果，也是出题难度、归因路径与复习顺序的输入。
+3. **可溯源的 RAG**：回答强制绑定原文片段与页码，检索不足时明确拒答，用工程手段压住大模型幻觉。
+4. **可离线部署**：支持切换本地大模型与本地向量化模型，学生资料可不出本机。
+
+## 技术架构
+
+```
+浏览器（Vue 3 + AntV G6）
+        │  HTTP / SSE
+FastAPI 接入层 ── 认证 · 权限 · 上传 · 流式返回
+        │
+领域服务层 ── ingestion · graph · qa · quiz · mastery · plan
+        │
+Celery + Redis ── 解析、抽取、向量化、组卷、报告（长任务异步）
+        │
+AI 适配层 ── LLM Provider（云端 / 本地 Ollama 可切换）· Embedding · 重排
+        │
+PostgreSQL（业务 + 图谱）· Chroma（向量）· Redis · 文件存储
+```
+
+| 层 | 选型 |
+|---|---|
+| 前端 | Vue 3 + TypeScript + Element Plus + AntV G6 |
+| 后端 | Python + FastAPI + SQLAlchemy 2.0 + Alembic |
+| 大模型 | DeepSeek / Qwen API，可切换本地 Ollama |
+| RAG | LangChain + Chroma，向量检索与关键词检索混合 + 重排 |
+| 图谱 | PostgreSQL 关系表 + 递归查询（单课程规模下足够，二期可换 Neo4j） |
+| 异步任务 | Celery + Redis |
+| 部署 | Docker Compose |
+
+## 项目结构
 
 ```
 Xuezhi/
 ├─ apps/
-│  ├─ api/                        FastAPI 后端
+│  ├─ api/                  FastAPI 后端
 │  │  ├─ app/
-│  │  │  ├─ core/                 配置、鉴权、依赖、统一错误
-│  │  │  ├─ db/models/            SQLAlchemy 模型
-│  │  │  ├─ api/v1/               路由层
-│  │  │  ├─ domains/              领域服务
-│  │  │  │  ├─ ingestion/         解析、切块
-│  │  │  │  ├─ graph/             抽取、归一化、合并
-│  │  │  │  ├─ qa/                检索、重排、回答
-│  │  │  │  ├─ quiz/              出题、校验、判分
-│  │  │  │  ├─ mastery/           BKT、前置缺口
-│  │  │  │  └─ plan/              计划生成与重排
-│  │  │  ├─ ai/                   LLM 适配层（换模型只改这里）
-│  │  │  │  └─ prompts/           Prompt 模板
-│  │  │  ├─ tasks/                Celery 任务
-│  │  │  └─ services/             文件存储、向量库封装
-│  │  ├─ alembic/versions/        数据库迁移
-│  │  └─ tests/                   单元测试
-│  └─ web/                        Vue 3 前端
-│     └─ src/
-│        ├─ api/                  接口封装（由 OpenAPI 生成）
-│        ├─ views/                页面
-│        ├─ components/           组件（图谱画布、引用面板…）
-│        ├─ stores/               Pinia
-│        └─ router/               路由
-├─ infra/                         部署相关（nginx 等）
-├─ fixtures/                      演示数据：样例课程包、精选题库、LLM 缓存
-├─ docs/                          需求、设计、API、答辩材料
-├─ docker-compose.yml             本地中间件
-├─ requirements.txt               后端依赖
-└─ .env.example                   环境变量模板
+│  │  │  ├─ core/           配置、鉴权、统一错误
+│  │  │  ├─ db/models/      数据模型
+│  │  │  ├─ api/v1/         路由层
+│  │  │  ├─ domains/        ingestion · graph · qa · quiz · mastery · plan
+│  │  │  ├─ ai/             LLM 适配层与 Prompt 模板
+│  │  │  ├─ tasks/          Celery 任务
+│  │  │  └─ services/       存储与向量库封装
+│  │  ├─ alembic/           数据库迁移
+│  │  └─ tests/
+│  └─ web/                  Vue 3 前端
+├─ infra/                   部署相关
+├─ fixtures/                演示数据与精选题库
+└─ docs/                    需求、设计与答辩材料
 ```
 
 ## 快速开始
 
-### 1. 起中间件
-
 ```bash
-docker compose up -d
-docker compose ps        # 三个服务应为 running / healthy
-```
+# 1. 起中间件（PostgreSQL / Redis / Chroma）
+docker compose up -d && docker compose ps
 
-### 2. 后端
+# 2. 配置环境变量
+cp .env.example .env      # 填入 LLM_API_KEY
 
-```bash
+# 3. 后端
 cd apps/api
-python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\Activate.ps1
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8080
+
+# 4. 前端
+cd ../web && pnpm install && pnpm dev
 ```
-
-### 3. 前端（尚未初始化）
-
-```bash
-cd apps/web
-pnpm install
-pnpm dev
-```
-
-### 4. 环境变量
-
-```bash
-cp .env.example .env     # 然后填入自己的 LLM_API_KEY
-```
-
-## 端口约定
 
 | 服务 | 地址 |
 |---|---|
-| 前端 dev | http://localhost:5173 |
-| 后端 API | http://localhost:8080（文档 `/docs`） |
-| PostgreSQL | 127.0.0.1:5432（xuezhi / xuezhi） |
+| 前端 | http://localhost:5173 |
+| 后端 API 文档 | http://localhost:8080/docs |
+| PostgreSQL | 127.0.0.1:5432 |
 | Redis | 127.0.0.1:6379 |
 | Chroma | http://localhost:8001 |
 
-## 团队约定
+## 路线图
 
-- **契约先行**：改接口先改 OpenAPI（Pydantic schema），前端类型由 `openapi-typescript` 生成，不手抄字段。
-- **AI 调用只出现在 `apps/api/app/ai/`**，业务代码里不直接调模型 —— 换模型、加缓存、开 DEMO_MODE 都只动这一层。
-- **每个 Stage 结束打 tag**（`v0.1` … `v0.8`），答辩前可一键回滚。
-- 分支：`main` 保护，功能走 `feat/xxx`，合入需 1 人 review。
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| 骨架 | 目录结构、本地中间件、依赖清单 | ✅ |
+| 资料与解析 | 认证、上传、解析流水线、向量化 | ⏳ |
+| 知识图谱 | 抽取、增量合并、可视化 | ⏳ |
+| 智能问答 | 混合检索、流式回答、引用跳转 | ⏳ |
+| 出题与练习 | 多题型生成、组卷、判分与解析 | ⏳ |
+| 掌握度与规划 | BKT 掌握度、前置缺口、计划动态调整 | ⏳ |
+| 教师端 | 班级概览、练习下发 | ⏳ |
 
-## 相关文档
+## 文档
 
-- 需求文档：`笺澜科创-AI个性化学伴系统-需求文档.docx`（在上级目录）
-- 构建指南：`学智图谱-从0构建指南.md` / `.pdf`（在上级目录）
+- 《笺澜科创 · AI 个性化学伴系统 需求文档》
+- 《学智图谱 · 从 0 构建指南》（架构、数据模型、API 契约、分阶段施工）
+
+---
+
+**笺澜科创** · 大学生软件创意大赛参赛项目
