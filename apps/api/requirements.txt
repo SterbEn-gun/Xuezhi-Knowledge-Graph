@@ -1,6 +1,9 @@
 # 学智图谱 · 后端依赖（Python 3.11+）
 # 安装：pip install -r requirements.txt
 # 装好后请用 `pip freeze > requirements.lock.txt` 固定版本，避免队友环境漂移。
+#
+# 注意：这个文件放在 apps/api/ 下，Dockerfile 直接 COPY 它；
+# 仓库根目录如果还有一份，那是初始化时的副本，以这份为准。
 
 # ---- Web 框架 ----
 fastapi
