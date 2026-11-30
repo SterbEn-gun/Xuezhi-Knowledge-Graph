@@ -1,0 +1,163 @@
+# 学智图谱 · 一套起齐（联调 / 答辩机 / 云服务器用这份）
+#
+# 本地开发用仓库根目录那份 docker-compose.yml（只起中间件，前后端跑在宿主机上，
+# 热重载快）。这份是全套：Postgres + Redis + Chroma + api + worker + web。
+#
+# 用法：
+#   cp infra/.env.example infra/.env      # 填 LLM_API_KEY
+#   cd infra && docker compose up -d --build
+#   docker compose ps                     # 全绿后开 http://localhost
+#
+# 注意：别和根目录那份同时起，5432 端口会打架。
+
+name: xuezhi
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-xuezhi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-xuezhi}
+      POSTGRES_DB: ${POSTGRES_DB:-xuezhi}
+      TZ: Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-xuezhi} -d ${POSTGRES_DB:-xuezhi}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  chroma:
+    image: chromadb/chroma:0.5.20
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes:
+      - chromadata:/chroma/chroma
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/heartbeat', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ../apps/api
+    image: xuezhi/api:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-xuezhi}:${POSTGRES_PASSWORD:-xuezhi}@postgres:5432/${POSTGRES_DB:-xuezhi}
+      REDIS_URL: redis://redis:6379/0
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      UPLOAD_DIR: /data/uploads
+      LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.1}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1024}
+      JWT_SECRET: ${JWT_SECRET:-change-me-please}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      DEMO_MODE: ${DEMO_MODE:-0}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    # 启动即迁移：演示机最怕「忘了 alembic upgrade」导致 500
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8080 --proxy-headers"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ../apps/api
+    image: xuezhi/api:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-xuezhi}:${POSTGRES_PASSWORD:-xuezhi}@postgres:5432/${POSTGRES_DB:-xuezhi}
+      REDIS_URL: redis://redis:6379/0
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      UPLOAD_DIR: /data/uploads
+      LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1024}
+      DEMO_MODE: ${DEMO_MODE:-0}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+    # 演示机 2 核：并发 2 就够，多了只会互相抢 CPU（解析是 CPU 密集型）
+    command: celery -A app.tasks.celery_app worker -l info -Q default,parse,ai,report -c 2
+    restart: unless-stopped
+
+  # 定时任务（每天收过期计划）。默认不启动：
+  #   docker compose --profile beat up -d
+  beat:
+    profiles: ["beat"]
+    build:
+      context: ../apps/api
+    image: xuezhi/api:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-xuezhi}:${POSTGRES_PASSWORD:-xuezhi}@postgres:5432/${POSTGRES_DB:-xuezhi}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks.celery_app beat -l info
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  chromadata:
+  uploads:
