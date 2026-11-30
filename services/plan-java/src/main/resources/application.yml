@@ -1,0 +1,44 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: xuezhi-plan
+  profiles:
+    default: dev
+  jackson:
+    # 前端契约是 snake_case（由 Python 版 OpenAPI 生成），这里统一转换
+    property-naming-strategy: SNAKE_CASE
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:h2:mem:xuezhi;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema-h2.sql
+      data-locations: classpath:db/data-h2.sql
+
+logging:
+  level:
+    com.xuezhi.plan: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${PLAN_DB_URL:jdbc:postgresql://127.0.0.1:5432/xuezhi}
+    username: ${POSTGRES_USER:xuezhi}
+    password: ${POSTGRES_PASSWORD:xuezhi}
+  sql:
+    init:
+      mode: never
