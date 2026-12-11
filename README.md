@@ -106,6 +106,10 @@ Xuezhi/
 
 ## 快速开始
 
+QA 首个可运行闭环与 Windows 启动命令见 [QA 开发说明](docs/qa-development.md)。
+后续业务接口、图谱与队友接入约定见 [后端交付说明](docs/backend-delivery.md)，前端类型可由 [OpenAPI 契约](docs/openapi.json) 生成。
+后端统一位于 `apps/api`；`apps/agent-python` 是讨论双语言方案时创建的临时目录，不再作为服务入口。
+
 ```bash
 # 1. 起中间件（PostgreSQL / Redis / Chroma）
 docker compose up -d && docker compose ps
@@ -116,7 +120,7 @@ cp .env.example .env      # 填入 LLM_API_KEY
 # 3. 后端
 cd apps/api
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r ../../requirements.txt
 uvicorn app.main:app --reload --port 8080
 
 # 4. 前端
