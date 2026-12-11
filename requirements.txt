@@ -31,6 +31,11 @@ python-docx             # Word 章节树
 chromadb
 langchain
 langchain-community
+langchain-chroma
+langchain-openai
+langchain-ollama
+langchain-deepseek
+rank-bm25
 
 # ---- 工具 ----
 httpx
