@@ -1,3 +1,5 @@
+> **本机联调版** 请先阅读 [启动和演示说明](docs/local-integration.md)。Windows 首次解压后运行 setup-windows.cmd 。以下是小组项目的原始介绍。
+
 # 学智图谱 · AI 个性化学伴系统
 
 > 把零散的课件变成一张会生长的知识地图。

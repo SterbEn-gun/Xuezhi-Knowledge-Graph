@@ -59,7 +59,29 @@ class FixtureRetriever:
         return keyword_search(question, chunks)
 
 
-class LiveRetriever:
+class CourseTextRetriever:
+    """Search only ready documents visible to this course, without a vector service."""
+    def __init__(self, settings: Settings):
+        from app.db.session import engine_for
+        self.engine = engine_for(settings.database_url)
+
+    def retrieve(self, course_id: str, question: str) -> list[Chunk]:
+        return keyword_search(question, self.course_chunks(course_id))
+
+    def course_chunks(self, course_id: str) -> list[Chunk]:
+        from sqlalchemy import select, bindparam
+        from app.db.models.business import Chunk as StoredChunk, Material
+        query = select(StoredChunk.id.label('chunk_id'), StoredChunk.material_id, Material.course_id,
+                       StoredChunk.content, StoredChunk.heading_path, StoredChunk.page_no,
+                       StoredChunk.char_start, StoredChunk.char_end).join(Material, Material.id == StoredChunk.material_id).where(
+            Material.course_id == bindparam('course_id'), Material.status == 'ready',
+            Material.deleted_at.is_(None), StoredChunk.deleted_at.is_(None))
+        with self.engine.connect() as connection:
+            return [Chunk.model_validate({**row, 'heading_path': row['heading_path'] or ''})
+                    for row in connection.execute(query, {"course_id": course_id}).mappings().all()]
+
+
+class LiveRetriever(CourseTextRetriever):
     """按构建指南的数据结构读取资料；数据写入由资料解析模块负责。
 
     初期 BM25 扫描课程内全部资料片段，适用于最小可用版本的规模。
@@ -85,18 +107,7 @@ class LiveRetriever:
         self.store_type = Chroma
 
     def retrieve(self, course_id: str, question: str) -> list[Chunk]:
-        from sqlalchemy import select, bindparam
-        from app.db.models.business import Chunk as StoredChunk, Material
-        query = select(StoredChunk.id.label('chunk_id'), StoredChunk.material_id, Material.course_id,
-                       StoredChunk.content, StoredChunk.heading_path, StoredChunk.page_no,
-                       StoredChunk.char_start, StoredChunk.char_end).join(Material, Material.id == StoredChunk.material_id).where(
-            Material.course_id == bindparam('course_id'), Material.status == 'ready',
-            Material.deleted_at.is_(None), StoredChunk.deleted_at.is_(None))
-        with self.engine.connect() as connection:
-            rows = connection.execute(query, {"course_id": course_id}).mappings().all()
-        chunks = [Chunk(**{**dict(row), "chunk_id": str(row["chunk_id"]),
-                          "material_id": str(row["material_id"]), "course_id": str(row["course_id"]),
-                          "heading_path": row["heading_path"] or ""}) for row in rows]
+        chunks = self.course_chunks(course_id)
         if not chunks:
             return []
         allowed = {c.chunk_id: c for c in chunks}

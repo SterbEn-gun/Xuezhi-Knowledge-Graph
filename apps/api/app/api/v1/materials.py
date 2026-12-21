@@ -29,6 +29,21 @@ def stored_path(row):
         error(500, 'INVALID_STORAGE', '资料存储路径无效。')
     return path
 
+@router.get('/courses/{course_id}/materials', response_model=Page[MaterialOut])
+def list_materials(course_id: UUID, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                   db: Session = Depends(get_db), user: User = Depends(current_user)):
+    course_access(db, course_id, user)
+    active = (Material.course_id == str(course_id), Material.deleted_at.is_(None))
+    count = (select(func.count(Chunk.id)).where(Chunk.material_id == Material.id,
+             Chunk.deleted_at.is_(None)).correlate(Material).scalar_subquery())
+    rows = db.execute(select(Material, count).where(*active)
+                      .order_by(Material.created_at.desc(), Material.id)
+                      .offset((page - 1) * size).limit(size))
+    return {'items': [{**public(row), 'chunk_count': n} for row, n in rows],
+            'total': db.scalar(select(func.count()).select_from(Material).where(*active)),
+            'page': page, 'size': size}
+
+
 @router.post('/courses/{course_id}/materials', response_model=MaterialOut, status_code=202)
 async def upload(course_id: UUID, file: UploadFile = File(), db: Session = Depends(get_db), user: User = Depends(current_user)):
     course_access(db, course_id, user, True)
@@ -63,7 +78,7 @@ async def upload(course_id: UUID, file: UploadFile = File(), db: Session = Depen
         task = dispatch('materials.parse', db, user, {'material_id': row.id, 'course_id': row.course_id,
                                                      'storage_key': row.storage_key, 'sha256': row.sha256})
         db.commit()
-        return {**public(row), 'task': task}
+        return {**public(row), 'task': task, 'chunk_count': task.get('chunk_count') if isinstance(task, dict) else None}
     except Exception:
         db.rollback()
         path.unlink(missing_ok=True)
@@ -98,9 +113,9 @@ def reparse(material_id: UUID, db: Session = Depends(get_db), user: User = Depen
     row = material_access(db, material_id, user, True)
     if row.status not in {'ready', 'failed'}:
         error(409, 'TASK_IN_PROGRESS', '资料已有处理任务。')
-    task = dispatch('materials.reparse', db, user, {'material_id': row.id, 'course_id': row.course_id})
     row.status, row.progress, row.stage_error = 'queued', 0, None
-    return {**public(row), 'task': task}
+    task = dispatch('materials.reparse', db, user, {'material_id': row.id, 'course_id': row.course_id})
+    return {**public(row), 'task': task, 'chunk_count': task.get('chunk_count') if isinstance(task, dict) else None}
 
 @router.delete('/materials/{material_id}', status_code=202)
 def delete(material_id: UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):

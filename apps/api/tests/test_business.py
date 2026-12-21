@@ -10,6 +10,8 @@ from app.services.integrations import handlers
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
+    saved_handlers = handlers.copy()
+    handlers.clear()
     monkeypatch.setenv('DEMO_MODE','0')
     monkeypatch.setenv('JWT_SECRET','integration-test-secret-with-at-least-32-characters')
     monkeypatch.setenv('STORAGE_ROOT',str(tmp_path/'uploads'))
@@ -32,6 +34,7 @@ def setup(tmp_path, monkeypatch):
     app.dependency_overrides.clear()
     handlers.clear()
     engine.dispose()
+    handlers.update(saved_handlers)
     get_settings.cache_clear()
 
 def account(client, email='alice@example.com'):

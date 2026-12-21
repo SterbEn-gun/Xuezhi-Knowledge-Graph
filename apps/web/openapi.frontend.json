@@ -1,0 +1,475 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "学智图谱前端临时契约（待后端确认）",
+    "version": "0.1.0",
+    "description": "依据构建指南的字段生成；不是后端已实现的承诺。后端导出 OpenAPI 后替换。"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["student", "teacher"]
+          }
+        },
+        "required": ["id", "nickname", "role"]
+      },
+      "Course": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "school": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "school", "term"]
+      },
+      "Source": {
+        "type": "object",
+        "properties": {
+          "chunk_id": {
+            "type": "string"
+          },
+          "material_id": {
+            "type": "string"
+          },
+          "page_no": {
+            "type": "integer"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "file_url": {
+            "type": "string"
+          }
+        },
+        "required": ["chunk_id", "page_no", "heading", "snippet"]
+      },
+      "Material": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "course_id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "parsing",
+              "chunking",
+              "extracting",
+              "embedding",
+              "merging",
+              "ready",
+              "failed"
+            ]
+          },
+          "progress": {
+            "type": "number"
+          },
+          "stage_error": {
+            "type": "string"
+          },
+          "kp_count": {
+            "type": "number"
+          },
+          "chunk_count": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "course_id",
+          "filename",
+          "status",
+          "progress",
+          "created_at"
+        ]
+      },
+      "KnowledgePoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "p_mastery": {
+            "type": "number"
+          },
+          "difficulty": {
+            "type": "number"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "p_mastery",
+          "difficulty",
+          "sources"
+        ]
+      },
+      "Edge": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["contains", "depends_on", "related", "analogy"]
+          },
+          "confidence": {
+            "type": "number"
+          }
+        },
+        "required": ["id", "source_id", "target_id", "type", "confidence"]
+      },
+      "Graph": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgePoint"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            }
+          }
+        },
+        "required": ["nodes", "edges"]
+      },
+      "Question": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "kp_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": ["single", "multiple", "blank", "short", "calc", "variant"]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "text"]
+            }
+          }
+        },
+        "required": ["id", "item_id", "kp_ids", "type", "stem"]
+      },
+      "Quiz": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            }
+          }
+        },
+        "required": ["id", "items"]
+      },
+      "QuizConfig": {
+        "type": "object",
+        "properties": {
+          "course_id": {
+            "type": "string"
+          },
+          "kp_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "difficulty": {
+            "type": "number"
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": ["course_id", "kp_ids", "types", "difficulty", "count"]
+      },
+      "Gap": {
+        "type": "object",
+        "properties": {
+          "kp_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "p_mastery": {
+            "type": "number"
+          }
+        },
+        "required": ["kp_id", "name", "p_mastery"]
+      },
+      "ResultItem": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "is_correct": {
+            "type": "boolean"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "kp_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attribution": {
+            "type": "object",
+            "properties": {
+              "kp_id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "gap": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Gap"
+                }
+              }
+            },
+            "required": ["kp_id", "reason", "gap"]
+          }
+        },
+        "required": ["item_id", "is_correct", "explanation", "kp_ids"]
+      },
+      "QuizResult": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultItem"
+            }
+          }
+        },
+        "required": ["score", "items"]
+      },
+      "PlanTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kp_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "est_minutes": {
+            "type": "number"
+          },
+          "due_date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["todo", "done", "skipped"]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kp_id",
+          "title",
+          "est_minutes",
+          "due_date",
+          "status",
+          "reason"
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanTask"
+            }
+          }
+        },
+        "required": ["id", "tasks"]
+      },
+      "Class": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "name"]
+      },
+      "Overview": {
+        "type": "object",
+        "properties": {
+          "students": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weak_points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": ["name", "values"]
+            }
+          },
+          "distribution": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number"
+                }
+              },
+              "required": ["label", "count"]
+            }
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "due_at": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "due_at"]
+            }
+          }
+        },
+        "required": ["students", "weak_points", "distribution", "assignments"]
+      }
+    }
+  }
+}

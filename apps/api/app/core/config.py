@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore")
 
     demo_mode: bool = False
+    local_integration: bool = False
     jwt_secret: SecretStr = SecretStr("")
     storage_root: str = str(ROOT / 'uploads')
     max_upload_mb: int = Field(default=50, ge=1, le=200)

@@ -1,0 +1,20 @@
+import type { components } from "./schema";
+type S = components["schemas"];
+export type User = S["User"];
+export type Course = S["Course"] & { owner_id?: string };
+export type Source = S["Source"];
+export type Material = S["Material"];
+export type KnowledgePoint = S["KnowledgePoint"] & { unassessed?: boolean };
+export type Edge = S["Edge"];
+export type GraphData = { nodes: KnowledgePoint[]; edges: Edge[] };
+export type Question = S["Question"];
+export type Quiz = S["Quiz"];
+export type QuizConfig = S["QuizConfig"];
+export type QuizResult = S["QuizResult"];
+export type Plan = S["Plan"];
+export type PlanTask = S["PlanTask"];
+export type Overview = S["Overview"] & {
+  student_count?: number;
+  averages?: { name: string; p_mastery: number }[];
+};
+export type ClassInfo = S["Class"] & { course_id?: string; join_code?: string };

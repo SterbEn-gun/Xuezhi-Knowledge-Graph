@@ -7,7 +7,7 @@ from app.ai.provider import chat_model
 from app.core.config import Settings
 from app.domains.qa.prompt import QA_PROMPT
 from app.domains.qa.reranker import rerank
-from app.domains.qa.retriever import FixtureRetriever, live_retriever
+from app.domains.qa.retriever import CourseTextRetriever, FixtureRetriever, live_retriever
 from app.domains.qa.schemas import AskRequest, Citation
 
 REFUSAL = "资料未涉及，无法根据现有资料回答。"
@@ -22,6 +22,8 @@ class QaService:
         # 请求指定知识点时，由路由提供经过权限校验的知识点与资料片段关联。
         if self.settings.demo_mode:
             retriever = FixtureRetriever()
+        elif self.settings.local_integration:
+            retriever = CourseTextRetriever(self.settings)
         else:
             s = self.settings
             retriever = await asyncio.to_thread(live_retriever, s.database_url, s.chroma_host,
@@ -44,6 +46,15 @@ class QaService:
             yield "citations", {"sources": []}
             yield "done", {"answer_id": answer_id, "refused": True,
                            "demo_mode": self.settings.demo_mode, "usage": None}
+            return
+        if self.settings.local_integration and not self.settings.demo_mode:
+            yield "token", {"text": "在本课程资料中找到以下原文："}
+            for i, chunk in enumerate(chunks, 1):
+                excerpt = chunk.content[:300] + ("…" if len(chunk.content) > 300 else "")
+                yield "token", {"text": f"\n\n[S{i}] {excerpt}"}
+            yield "citations", {"sources": [s.model_dump() for s in sources]}
+            yield "done", {"answer_id": answer_id, "refused": False, "demo_mode": False,
+                           "mode": "local_search", "usage": None}
             return
         context = "\n\n".join(f"[S{i}] {c.content}" for i, c in enumerate(chunks, 1))
         demo_answer = "【离线演示：以下为检索片段摘录，非真实模型生成】\n" + "\n".join(

@@ -8,6 +8,15 @@ from uuid import uuid4
 from app.api.v1.qa import router as qa_router
 from app.core.config import get_settings
 
+def register_integrations():
+    from app.services.plan_integration import register_plan_handlers
+    register_plan_handlers()
+    if get_settings().local_integration:
+        from app.services.local_materials import register_local_materials
+        register_local_materials()
+
+
+register_integrations()
 app = FastAPI(title="学智图谱 API", version="0.1.0")
 app.include_router(qa_router, prefix="/api/v1")
 from app.api.v1.business import router as business_router

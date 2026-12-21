@@ -1,0 +1,21 @@
+# Python 3.12. Local integration uses SQLite and course text retrieval.
+-c requirements-local.lock.txt
+fastapi
+uvicorn
+python-multipart
+pydantic-settings
+sqlalchemy
+alembic
+python-jose[cryptography]
+psycopg[binary]
+httpx
+langchain-core
+langchain-deepseek
+langchain-openai
+langchain-ollama
+rank-bm25
+jieba
+pytest
+pymupdf
+python-docx
+lxml

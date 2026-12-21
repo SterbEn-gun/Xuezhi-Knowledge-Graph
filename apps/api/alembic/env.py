@@ -2,6 +2,7 @@ from alembic import context
 from app.core.config import get_settings
 from app.db.session import engine_for
 from app.db.models.business import Base
+from app.domains.plan import models as plan_models  # register plan tables
 
 if context.is_offline_mode():
     context.configure(url=get_settings().database_url, target_metadata=Base.metadata, literal_binds=True)
